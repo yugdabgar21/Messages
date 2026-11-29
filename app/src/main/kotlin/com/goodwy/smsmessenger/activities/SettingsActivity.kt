@@ -56,6 +56,40 @@ class SettingsActivity : SimpleActivity() {
             }
         }
 
+    private val exportSettingsDocument =
+        registerForActivityResult(ActivityResultContracts.CreateDocument(messagesFileType)) { uri ->
+            if (uri != null) {
+                toast(com.goodwy.commons.R.string.exporting)
+                ensureBackgroundThread {
+                    val result = SettingsBackupHelper.exportToUri(this, uri)
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            toast(R.string.settings_exported_successfully)
+                        } else {
+                            toast(R.string.settings_export_failed)
+                        }
+                    }
+                }
+            }
+        }
+
+    private val importSettingsDocument =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                ensureBackgroundThread {
+                    val result = SettingsBackupHelper.importFromUri(this, uri)
+                    runOnUiThread {
+                        result.onSuccess { appliedOverrides ->
+                            toast(getString(R.string.settings_imported_successfully, appliedOverrides))
+                            refreshAllPreferenceViews()
+                        }.onFailure {
+                            toast(R.string.settings_import_failed)
+                        }
+                    }
+                }
+            }
+        }
+
     private val binding by viewBinding(ActivitySettingsBinding::inflate)
 
     private val productIdX1 = BuildConfig.PRODUCT_ID_X1
@@ -105,85 +139,7 @@ class SettingsActivity : SimpleActivity() {
         super.onResume()
         setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow)
 
-        setupPurchaseThankYou()
-
-        setupCustomizeColors()
-        setupOverflowIcon()
-        setupFloatingButtonStyle()
-        setupUseColoredContacts()
-        setupContactsColorList()
-        setupColorSimIcons()
-        setupSimCardColorList()
-
-        setupManageBlockedNumbers()
-        setupManageBlockedKeywords()
-        setupUseSpeechToText()
-        setupFontSize()
-        setupChangeDateTimeFormat()
-        setupUseEnglish()
-        setupLanguage()
-
-        setupUseSwipeToAction()
-        setupSwipeWidth()
-        setupSwipeVibration()
-        setupSwipeRipple()
-        setupSwipeRightAction()
-        setupSwipeLeftAction()
-        setupArchiveConfirmation()
-        setupDeleteConfirmation()
-
-        setupCustomizeNotifications()
-        setupLockScreenVisibility()
-        setupCopyNumberAndDelete()
-        setupNotifyTurnsOnScreen()
-
-        setupThreadTopStyle()
-        setupShowNumberInTitle()
-        setupMessageBubble()
-        setupTextAlignmentMessage()
-        setupFontSizeMessage()
-        setupActionOnMessageClick()
-        setupShowSmartReplies()
-        setupEnableReactionBadges()
-        setupEnableOfflineLinkPreviews()
-
-        setupSendOnEnter()
-        setupSoundOnOutGoingMessages()
-        setupShowSimSelectionDialog()
-        setupEnableDeliveryReports()
-        setupShowCharacterCounter()
-        setupUseSimpleCharacters()
-        setupSendLongMessageAsMMS()
-        setupGroupMessageAsMMS()
-        setupMMSFileSizeLimit()
-        setupUndoSendDelay()
-
-        setupShowSearchBar()
-        setupHideTopBarWhenScroll()
-
-        setupShowDividers()
-        setupShowContactThumbnails()
-        setupContactThumbnailsSize()
-        setupEllipsizeMode()
-        setupUseRelativeDate()
-        setupUnreadAtTop()
-        setupLinesCount()
-        setupUnreadIndicatorPosition()
-        setupChangeColourTopBarWhenScroll()
-        setupShowInboxCategories()
-
-        setupKeepConversationsArchived()
-
-        setupUseRecycleBin()
-        setupEmptyRecycleBin()
-
-        setupAppPasswordProtection()
-
-        setupMessagesExport()
-        setupMessagesImport()
-
-        setupTipJar()
-        setupAbout()
+        refreshAllPreferenceViews()
         updateTextColors(binding.settingsNestedScrollview)
 
         if (blockedNumbersAtPause != -1 && blockedNumbersAtPause != getBlockedNumbers().hashCode()) {
@@ -237,12 +193,102 @@ class SettingsActivity : SimpleActivity() {
                 settingsCustomizeNotificationsChevron,
                 settingsImportMessagesChevron,
                 settingsExportMessagesChevron,
+                settingsExportSettingsChevron,
+                settingsImportSettingsChevron,
                 settingsTipJarChevron,
                 settingsAboutChevron
             ).forEach {
                 it.applyColorFilter(properTextColor)
             }
         }
+    }
+
+    private fun refreshAllPreferenceViews() {
+        setupPurchaseThankYou()
+
+        setupCustomizeColors()
+        setupOverflowIcon()
+        setupFloatingButtonStyle()
+        setupUseColoredContacts()
+        setupContactsColorList()
+        setupColorSimIcons()
+        setupSimCardColorList()
+
+        setupManageBlockedNumbers()
+        setupManageBlockedKeywords()
+        setupUseSpeechToText()
+        setupFontSize()
+        setupChangeDateTimeFormat()
+        setupUseEnglish()
+        setupLanguage()
+
+        setupUseSwipeToAction()
+        setupSwipeWidth()
+        setupSwipeVibration()
+        setupSwipeRipple()
+        setupSwipeRightAction()
+        setupSwipeLeftAction()
+        setupArchiveConfirmation()
+        setupDeleteConfirmation()
+
+        setupCustomizeNotifications()
+        setupLockScreenVisibility()
+        setupCopyNumberAndDelete()
+        setupNotifyTurnsOnScreen()
+        setupReturnToInboxFromNotification()
+
+        setupThreadTopStyle()
+        setupShowNumberInTitle()
+        setupMessageBubble()
+        setupTextAlignmentMessage()
+        setupFontSizeMessage()
+        setupActionOnMessageClick()
+        setupShowSmartReplies()
+        setupEnableReactionBadges()
+        setupEnableOfflineLinkPreviews()
+        setupShowGroupSenderNames()
+
+        setupSendOnEnter()
+        setupSoundOnOutGoingMessages()
+        setupShowSimSelectionDialog()
+        setupEnableDeliveryReports()
+        setupShowCharacterCounter()
+        setupUseSimpleCharacters()
+        setupSendLongMessageAsMMS()
+        setupGroupMessageAsMMS()
+        setupMMSFileSizeLimit()
+        setupUndoSendDelay()
+
+        setupShowSearchBar()
+        setupHideTopBarWhenScroll()
+
+        setupShowDividers()
+        setupShowContactThumbnails()
+        setupContactThumbnailsSize()
+        setupEllipsizeMode()
+        setupUseRelativeDate()
+        setupUnreadAtTop()
+        setupLinesCount()
+        setupUnreadIndicatorPosition()
+        setupChangeColourTopBarWhenScroll()
+        setupShowInboxCategories()
+        setupFormatPhoneNumbers()
+        setupDisplayLastNameFirst()
+
+        setupKeepConversationsArchived()
+
+        setupUseRecycleBin()
+        setupEmptyRecycleBin()
+
+        setupAppPasswordProtection()
+
+        setupMessagesExport()
+        setupMessagesImport()
+        setupSettingsExport()
+        setupSettingsImport()
+
+        setupTipJar()
+        setupAbout()
     }
 
     private fun setupMessagesExport() {
@@ -256,6 +302,26 @@ class SettingsActivity : SimpleActivity() {
     private fun setupMessagesImport() {
         binding.settingsImportMessagesHolder.setOnClickListener {
             getContent.launch(messageImportFileTypes.toTypedArray())
+        }
+    }
+
+    private fun setupSettingsExport() {
+        binding.settingsExportSettingsHolder.setOnClickListener {
+            val fileName = "messages_settings_${getCurrentFormattedDateTime()}.json"
+            exportSettingsDocument.launch(fileName)
+        }
+    }
+
+    private fun setupSettingsImport() {
+        binding.settingsImportSettingsHolder.setOnClickListener {
+            val mimeTypes = buildList {
+                add("application/json")
+                add("text/plain")
+                if (!isQPlus()) {
+                    add("application/octet-stream")
+                }
+            }
+            importSettingsDocument.launch(mimeTypes.toTypedArray())
         }
     }
 
@@ -753,6 +819,38 @@ class SettingsActivity : SimpleActivity() {
         settingsEnableOfflineLinkPreviewsHolder.setOnClickListener {
             settingsEnableOfflineLinkPreviews.toggle()
             config.enableOfflineLinkPreviews = settingsEnableOfflineLinkPreviews.isChecked
+        }
+    }
+
+    private fun setupShowGroupSenderNames() = binding.apply {
+        settingsShowGroupSenderNames.isChecked = config.showGroupSenderNames
+        settingsShowGroupSenderNamesHolder.setOnClickListener {
+            settingsShowGroupSenderNames.toggle()
+            config.showGroupSenderNames = settingsShowGroupSenderNames.isChecked
+        }
+    }
+
+    private fun setupFormatPhoneNumbers() = binding.apply {
+        settingsFormatPhoneNumbers.isChecked = config.formatPhoneNumbers
+        settingsFormatPhoneNumbersHolder.setOnClickListener {
+            settingsFormatPhoneNumbers.toggle()
+            config.formatPhoneNumbers = settingsFormatPhoneNumbers.isChecked
+        }
+    }
+
+    private fun setupDisplayLastNameFirst() = binding.apply {
+        settingsDisplayLastNameFirst.isChecked = config.displayLastNameFirst
+        settingsDisplayLastNameFirstHolder.setOnClickListener {
+            settingsDisplayLastNameFirst.toggle()
+            config.displayLastNameFirst = settingsDisplayLastNameFirst.isChecked
+        }
+    }
+
+    private fun setupReturnToInboxFromNotification() = binding.apply {
+        settingsReturnToInboxFromNotification.isChecked = config.returnToInboxFromNotification
+        settingsReturnToInboxFromNotificationHolder.setOnClickListener {
+            settingsReturnToInboxFromNotification.toggle()
+            config.returnToInboxFromNotification = settingsReturnToInboxFromNotification.isChecked
         }
     }
 

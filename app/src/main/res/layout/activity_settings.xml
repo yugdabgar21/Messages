@@ -639,6 +639,17 @@
                             android:text="@string/delete_after_copy"
                             app:switchPadding="@dimen/bigger_margin" />
                     </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_return_to_inbox_from_notification_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyMaterialSwitch
+                            android:id="@+id/settings_return_to_inbox_from_notification"
+                            style="@style/SettingsSwitchStyle"
+                            android:text="@string/return_to_inbox_from_notification"
+                            app:switchPadding="@dimen/bigger_margin" />
+                    </RelativeLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
@@ -833,6 +844,18 @@
                             android:id="@+id/settings_enable_offline_link_previews"
                             style="@style/SettingsSwitchStyle"
                             android:text="@string/enable_offline_link_previews"
+                            app:switchPadding="@dimen/bigger_margin" />
+
+                    </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_show_group_sender_names_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyMaterialSwitch
+                            android:id="@+id/settings_show_group_sender_names"
+                            style="@style/SettingsSwitchStyle"
+                            android:text="@string/show_group_sender_names"
                             app:switchPadding="@dimen/bigger_margin" />
 
                     </RelativeLayout>
@@ -1219,6 +1242,28 @@
                             android:text="@string/show_inbox_categories"
                             app:switchPadding="@dimen/bigger_margin" />
                     </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_format_phone_numbers_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyMaterialSwitch
+                            android:id="@+id/settings_format_phone_numbers"
+                            style="@style/SettingsSwitchStyle"
+                            android:text="@string/format_phone_numbers"
+                            app:switchPadding="@dimen/bigger_margin" />
+                    </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_display_last_name_first_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyMaterialSwitch
+                            android:id="@+id/settings_display_last_name_first"
+                            style="@style/SettingsSwitchStyle"
+                            android:text="@string/display_last_name_first"
+                            app:switchPadding="@dimen/bigger_margin" />
+                    </RelativeLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
@@ -1382,6 +1427,44 @@
                             android:layout_alignParentEnd="true"
                             android:layout_centerVertical="true"
                             android:contentDescription="@string/import_messages"/>
+
+                    </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_export_settings_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyTextView
+                            android:id="@+id/settings_export_settings_label"
+                            style="@style/SettingsTextLabelStyle"
+                            android:layout_centerVertical="true"
+                            android:text="@string/export_settings" />
+
+                        <ImageView
+                            android:id="@+id/settings_export_settings_chevron"
+                            style="@style/SettingsChevronStyle"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:contentDescription="@string/export_settings"/>
+
+                    </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/settings_import_settings_holder"
+                        style="@style/SettingsHolderSwitchStyle">
+
+                        <com.goodwy.commons.views.MyTextView
+                            android:id="@+id/settings_import_settings_label"
+                            style="@style/SettingsTextLabelStyle"
+                            android:layout_centerVertical="true"
+                            android:text="@string/import_settings" />
+
+                        <ImageView
+                            android:id="@+id/settings_import_settings_chevron"
+                            style="@style/SettingsChevronStyle"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:contentDescription="@string/import_settings"/>
 
                     </RelativeLayout>
                 </LinearLayout>

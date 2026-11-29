@@ -20,7 +20,9 @@ import android.provider.Telephony.MmsSms
 import android.provider.Telephony.Sms
 import android.provider.Telephony.Threads
 import android.provider.Telephony.ThreadsColumns
+import android.telephony.PhoneNumberUtils
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import android.text.TextUtils
 import android.util.Log
 import androidx.core.net.toUri
@@ -34,7 +36,10 @@ import com.goodwy.commons.models.PhoneNumber
 import com.goodwy.commons.models.SimpleContact
 import com.goodwy.smsmessenger.R
 import com.goodwy.smsmessenger.databases.MessagesDatabase
+import com.goodwy.smsmessenger.domain.ActiveThreadTracker
+import com.goodwy.smsmessenger.domain.ContactNameFormatter
 import com.goodwy.smsmessenger.domain.MuteStatePolicy
+import com.goodwy.smsmessenger.domain.PhoneDisplayPolicy
 import com.goodwy.smsmessenger.helpers.Config
 import com.goodwy.smsmessenger.helpers.FILE_SIZE_NONE
 import com.goodwy.smsmessenger.helpers.MAX_MESSAGE_LENGTH
@@ -43,6 +48,8 @@ import com.goodwy.smsmessenger.helpers.MessagingCache
 import com.goodwy.smsmessenger.helpers.NotificationHelper
 import com.goodwy.smsmessenger.helpers.ShortcutHelper
 import com.goodwy.smsmessenger.helpers.generateRandomId
+import com.goodwy.smsmessenger.helpers.getCustomNotificationChannelId
+import java.util.Locale
 import com.goodwy.smsmessenger.helpers.AttachmentUtils.parseAttachmentNames
 import com.goodwy.smsmessenger.interfaces.AttachmentsDao
 import com.goodwy.smsmessenger.interfaces.ConversationsDao
@@ -238,6 +245,15 @@ fun Context.getMessages(
         .sortedWith(compareBy<Message> { it.date }.thenBy { it.id })
         .takeLast(limit)
         .toMutableList() as ArrayList<Message>
+
+    val starredIds = runCatching { messagesDB.getStarredMessageIds(threadId).toHashSet() }.getOrDefault(emptySet())
+    if (starredIds.isNotEmpty()) {
+        messages.forEach { msg ->
+            if (msg.id in starredIds) {
+                msg.isStarred = true
+            }
+        }
+    }
 
     return messages
 }
@@ -1019,7 +1035,7 @@ fun Context.deleteConversation(threadId: Long) {
 
     if (config.customNotifications.contains(threadId.toString())) {
         config.removeCustomNotificationsByThreadId(threadId)
-        notificationManager.deleteNotificationChannel(threadId.hashCode().toString())
+        notificationManager.deleteNotificationChannel(getCustomNotificationChannelId(threadId))
     }
     if (shortcutHelper.getShortcut(threadId) != null) {
         shortcutHelper.removeShortcutForThread(threadId)
@@ -1303,7 +1319,7 @@ fun Context.showReceivedMessageNotification(
     contact: SimpleContact? = null
 ) {
     ensureBackgroundThread {
-        if (isConversationMuted(threadId)) {
+        if (shouldSuppressNotificationForThread(threadId)) {
             return@ensureBackgroundThread
         }
         Handler(Looper.getMainLooper()).post {
@@ -1319,6 +1335,10 @@ fun Context.showReceivedMessageNotification(
             )
         }
     }
+}
+
+fun Context.shouldSuppressNotificationForThread(threadId: Long): Boolean {
+    return ActiveThreadTracker.isThreadActive(threadId) || isConversationMuted(threadId)
 }
 
 fun Context.isConversationMuted(threadId: Long, nowMillis: Long = System.currentTimeMillis()): Boolean {
@@ -1342,6 +1362,89 @@ fun Context.updateConversationCategory(threadId: Long, category: String) {
         conversationsDB.updateCategory(threadId, category)
     } catch (_: Exception) {
     }
+}
+
+fun Context.setMessageStarred(messageId: Long, isStarred: Boolean) {
+    try {
+        messagesDB.updateStarred(messageId, isStarred)
+    } catch (_: Exception) {
+    }
+}
+
+fun Context.syncThreadMessagesToRoom(threadId: Long, limit: Int = 1000): List<Message> {
+    return try {
+        val systemMessages = getMessages(
+            threadId = threadId,
+            includeScheduledMessages = false,
+            limit = limit
+        )
+        if (systemMessages.isNotEmpty()) {
+            messagesDB.insertMessages(*systemMessages.toTypedArray())
+        }
+        systemMessages
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+fun Context.getContactLookupUriFromPhoneNumber(number: String): String? {
+    if (number.isBlank() || !hasPermission(PERMISSION_READ_CONTACTS)) return null
+    val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+    val projection = arrayOf(PhoneLookup._ID, PhoneLookup.LOOKUP_KEY)
+    return try {
+        contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getLongValue(PhoneLookup._ID)
+                val lookupKey = cursor.getStringValue(PhoneLookup.LOOKUP_KEY)
+                if (id > 0L && !lookupKey.isNullOrEmpty()) {
+                    ContactsContract.Contacts.getLookupUri(id, lookupKey)?.toString()
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+fun Context.getDeviceCountryIso(): String {
+    val telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+    val networkIso = telephonyManager?.networkCountryIso?.uppercase(Locale.US)?.takeIf { it.length == 2 }
+    val simIso = telephonyManager?.simCountryIso?.uppercase(Locale.US)?.takeIf { it.length == 2 }
+    val localeIso = Locale.getDefault().country.uppercase(Locale.US).takeIf { it.length == 2 }
+    return networkIso ?: simIso ?: localeIso ?: "US"
+}
+
+fun Context.formatDisplayPhoneNumber(rawNumber: String): String {
+    val countryIso = getDeviceCountryIso()
+    return PhoneDisplayPolicy.formatWithFallback(rawNumber, config.formatPhoneNumbers) { canonical ->
+        PhoneNumberUtils.formatNumber(canonical, countryIso)
+    }
+}
+
+fun Context.formatDisplayContactOrNumber(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return trimmed
+    return if (PhoneDisplayPolicy.shouldFormatPhoneNumber(trimmed)) {
+        formatDisplayPhoneNumber(trimmed)
+    } else {
+        ContactNameFormatter.formatDisplayName(trimmed, config.displayLastNameFirst)
+    }
+}
+
+fun Context.formatConversationDisplayTitle(conversation: Conversation): String {
+    if (conversation.usesCustomTitle) return conversation.title
+    if (!conversation.isGroupConversation) {
+        return formatDisplayContactOrNumber(conversation.title)
+    }
+    val parts = conversation.title.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return conversation.title
+    val formattedParts = parts.map { formatDisplayContactOrNumber(it) }
+    val separator = if (config.displayLastNameFirst && formattedParts.any { it.contains(',') }) "; " else ", "
+    return formattedParts.joinToString(separator)
 }
 
 fun Context.getNameFromAddress(address: String, privateCursor: Cursor?): String {

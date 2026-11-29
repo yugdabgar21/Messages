@@ -41,6 +41,7 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.RelativeLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.net.toUri
@@ -70,6 +71,7 @@ import com.goodwy.smsmessenger.databinding.ItemSelectedContactBinding
 import com.goodwy.smsmessenger.dialogs.InvalidNumberDialog
 import com.goodwy.smsmessenger.dialogs.RenameConversationDialog
 import com.goodwy.smsmessenger.dialogs.ScheduleMessageDialog
+import com.goodwy.smsmessenger.domain.ActiveThreadTracker
 import com.goodwy.smsmessenger.domain.MuteStatePolicy
 import com.goodwy.smsmessenger.domain.PendingOutgoingMessage
 import com.goodwy.smsmessenger.domain.ReactionCandidateMessage
@@ -182,6 +184,32 @@ class ThreadActivity : SimpleActivity() {
         setupAttachmentPickerView()
         hideAttachmentPicker()
         maybeSetupRecycleBinView()
+        setupNotificationBackNavigation()
+    }
+
+    private fun setupNotificationBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (binding.messageHolder.attachmentPickerHolder.isVisible()) {
+                    hideAttachmentPicker()
+                    return
+                }
+                if (config.returnToInboxFromNotification && isTaskRoot) {
+                    navigateToInboxAndFinish()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
+    }
+
+    private fun navigateToInboxAndFinish() {
+        Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(this)
+        }
+        finish()
     }
 
     override fun onResume() {
@@ -200,10 +228,18 @@ class ThreadActivity : SimpleActivity() {
             toolbar = binding.threadToolbar,
             toolbarNavigationIcon = NavigationIcon.Arrow,
         )
+        binding.threadToolbar.setNavigationOnClickListener {
+            if (config.returnToInboxFromNotification && isTaskRoot) {
+                navigateToInboxAndFinish()
+            } else {
+                finish()
+            }
+        }
         updateToolbarColors(binding.threadToolbar, topBarColor, useOverflowIcon = false)
         binding.threadToolbar.setBackgroundColor(topBarColor)
 
         isActivityVisible = true
+        ActiveThreadTracker.onThreadResumed(threadId)
 
         notificationManager.cancel(threadId.hashCode())
 
@@ -231,6 +267,7 @@ class ThreadActivity : SimpleActivity() {
                 threadItems = getThreadItems()
                 runOnUiThread {
                     getOrCreateThreadAdapter().apply {
+                        updateGroupChatState((conversation?.isGroupConversation == true) || participants.size > 1)
                         updateReactions(reactionsByMessageId)
                         updateMessages(threadItems)
                         notifyDataSetChanged()
@@ -249,6 +286,7 @@ class ThreadActivity : SimpleActivity() {
 
     override fun onPause() {
         flushPendingUndoSends()
+        ActiveThreadTracker.onThreadPaused(threadId)
         super.onPause()
         saveDraftMessage()
         bus?.post(Events.RefreshConversations())
@@ -273,6 +311,7 @@ class ThreadActivity : SimpleActivity() {
     override fun onDestroy() {
         undoSendHandler.removeCallbacks(undoSendTickRunnable)
         flushPendingUndoSends()
+        ActiveThreadTracker.onThreadPaused(threadId)
         super.onDestroy()
         bus?.unregister(this)
     }
@@ -550,15 +589,37 @@ class ThreadActivity : SimpleActivity() {
                 recyclerView = binding.threadMessagesList,
                 itemClick = { handleItemClick(it) },
                 isRecycleBin = isRecycleBin,
-                isGroupChat = participants.size > 1,
+                isGroupChat = (conversation?.isGroupConversation == true) || participants.size > 1,
                 deleteMessages = { messages, toRecycleBin, fromRecycleBin, isPopupMenu ->
                     deleteMessages(messages, toRecycleBin, fromRecycleBin, isPopupMenu)
+                },
+                onToggleStar = { targetMessages, star ->
+                    toggleMessagesStarred(targetMessages, star)
                 }
             )
 
             binding.threadMessagesList.adapter = currAdapter
         }
         return currAdapter as ThreadAdapter
+    }
+
+    private fun toggleMessagesStarred(targetMessages: List<Message>, star: Boolean) {
+        if (targetMessages.isEmpty()) return
+        val idsToUpdate = targetMessages.map { it.id }.toHashSet()
+        ensureBackgroundThread {
+            idsToUpdate.forEach { id ->
+                setMessageStarred(id, star)
+            }
+            messages.forEach { msg ->
+                if (msg.id in idsToUpdate) {
+                    msg.isStarred = star
+                }
+            }
+            runOnUiThread {
+                toast(if (star) R.string.message_starred else R.string.message_unstarred)
+                setupAdapter()
+            }
+        }
     }
 
     private fun setupAdapter() {
@@ -572,6 +633,7 @@ class ThreadActivity : SimpleActivity() {
                 val lastVisiblePosition = layoutManager.findLastVisibleItemPosition()
                 val shouldScrollToBottom =
                     currentList.lastOrNull() != threadItems.lastOrNull() && lastPosition - lastVisiblePosition == 1
+                updateGroupChatState((conversation?.isGroupConversation == true) || participants.size > 1)
                 updateReactions(reactionsByMessageId)
                 updateMessages(threadItems, if (shouldScrollToBottom) lastPosition else -1)
             }
@@ -1020,9 +1082,13 @@ class ThreadActivity : SimpleActivity() {
 
     private fun setupThreadTitle() = binding.apply {
         val textColor = getProperTextColor()
-        val title = conversation?.title
-        val threadTitle = if (!title.isNullOrEmpty()) title else participants.getThreadTitle()
-        val threadSubtitle = participants.getThreadSubtitle()
+        val rawTitle = conversation?.title
+        val threadTitle = when {
+            conversation != null && !rawTitle.isNullOrEmpty() -> formatConversationDisplayTitle(conversation!!)
+            else -> formatDisplayContactOrNumber(participants.getThreadTitle())
+        }
+        val rawSubtitle = participants.getThreadSubtitle()
+        val threadSubtitle = formatDisplayPhoneNumber(rawSubtitle)
 
         when (config.threadTopStyle) {
             THREAD_TOP_COMPACT -> topDetailsCompact.apply {
