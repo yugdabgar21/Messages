@@ -1425,9 +1425,17 @@ fun Context.formatDisplayPhoneNumber(rawNumber: String): String {
     }
 }
 
-fun Context.formatDisplayContactOrNumber(raw: String): String {
+fun Context.formatDisplayContactOrNumber(raw: String, isGroup: Boolean = false): String {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return trimmed
+    if (isGroup) {
+        val parts = trimmed.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size > 1) {
+            val formattedParts = parts.map { formatDisplayContactOrNumber(it) }
+            val separator = if (config.displayLastNameFirst && formattedParts.any { it.contains(',') }) "; " else ", "
+            return formattedParts.joinToString(separator)
+        }
+    }
     return if (PhoneDisplayPolicy.shouldFormatPhoneNumber(trimmed)) {
         formatDisplayPhoneNumber(trimmed)
     } else {

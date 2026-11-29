@@ -650,7 +650,7 @@ class ThreadAdapter(
             if (isStarred) {
                 threadMessageStarIndicator.applyColorFilter(properPrimaryColor)
             }
-            threadMessageFooterRow.beVisibleIf(isStarred || threadReactionsContainer.isVisible())
+            threadMessageFooterRow.beVisibleIf(isStarred || threadReactionsContainer.visibility == View.VISIBLE)
         }
     }
 

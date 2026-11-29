@@ -136,8 +136,7 @@ class MainActivity : SimpleActivity() {
             if (storedFormatPhoneNumbers != config.formatPhoneNumbers ||
                 storedDisplayLastNameFirst != config.displayLastNameFirst
             ) {
-                @SuppressLint("NotifyDataSetChanged")
-                notifyDataSetChanged()
+                notifyDatasetChanged()
             }
 
             updateDrafts()

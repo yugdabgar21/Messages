@@ -241,7 +241,7 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_GROUP_SENDER_NAMES, true)
         set(showGroupSenderNames) = prefs.edit { putBoolean(SHOW_GROUP_SENDER_NAMES, showGroupSenderNames) }
 
-    var formatPhoneNumbers: Boolean
+    override var formatPhoneNumbers: Boolean
         get() = prefs.getBoolean(FORMAT_PHONE_NUMBERS, true)
         set(formatPhoneNumbers) = prefs.edit { putBoolean(FORMAT_PHONE_NUMBERS, formatPhoneNumbers) }
 
