@@ -241,10 +241,6 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_GROUP_SENDER_NAMES, true)
         set(showGroupSenderNames) = prefs.edit { putBoolean(SHOW_GROUP_SENDER_NAMES, showGroupSenderNames) }
 
-    override var formatPhoneNumbers: Boolean
-        get() = prefs.getBoolean(FORMAT_PHONE_NUMBERS, true)
-        set(formatPhoneNumbers) = prefs.edit { putBoolean(FORMAT_PHONE_NUMBERS, formatPhoneNumbers) }
-
     var displayLastNameFirst: Boolean
         get() = prefs.getBoolean(DISPLAY_LAST_NAME_FIRST, false)
         set(displayLastNameFirst) = prefs.edit { putBoolean(DISPLAY_LAST_NAME_FIRST, displayLastNameFirst) }
