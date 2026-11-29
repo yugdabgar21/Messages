@@ -208,7 +208,7 @@ object SettingsBackupSerializer {
 
     private fun sanitizeMutedUntil(raw: Long): Long {
         return when {
-            raw == MuteStatePolicy.MUTED_FOREVER -> MuteStatePolicy.MUTED_FOREVER
+            raw == MuteStatePolicy.MUTED_FOREVER || raw == -1L -> MuteStatePolicy.MUTED_FOREVER
             raw > 0L -> raw
             else -> MuteStatePolicy.NOT_MUTED
         }
